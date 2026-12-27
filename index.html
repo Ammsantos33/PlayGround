@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Verdant Guardian</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#07140f; font-family:Georgia,"Times New Roman",serif; }
+    canvas { width:100%; height:100%; display:block; cursor:crosshair; }
+    #hud { position:fixed; inset:0; pointer-events:none; color:#eaf0df; text-shadow:0 2px 3px #000; }
+    #topbar { position:absolute; left:22px; right:22px; top:16px; display:flex; justify-content:space-between; align-items:flex-start; }
+    .panel { background:linear-gradient(180deg,rgba(20,43,31,.92),rgba(8,21,15,.92)); border:1px solid rgba(164,196,137,.42); box-shadow:0 6px 24px rgba(0,0,0,.35), inset 0 0 18px rgba(96,134,77,.12); border-radius:8px; }
+    #stats { width:min(390px,46vw); padding:10px 14px; }
+    .row { display:flex; align-items:center; gap:9px; height:24px; }
+    .label { width:62px; font-size:12px; letter-spacing:1.4px; text-transform:uppercase; color:#bed1b2; }
+    .bar { height:12px; flex:1; background:#1a211c; border:1px solid #4b6047; border-radius:6px; overflow:hidden; }
+    .fill { height:100%; transition:width .18s; }
+    #healthFill { background:linear-gradient(90deg,#9e2f25,#d4653a); }
+    #castleFill { background:linear-gradient(90deg,#a4a351,#e2bd62); }
+    #manaFill { background:linear-gradient(90deg,#3d7285,#79bed2); }
+    #score { text-align:right; padding:10px 14px; min-width:170px; }
+    #score strong { display:block; color:#ecc86c; font-size:24px; }
+    #score span { font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#b9c8ad; }
+    #wave { position:absolute; top:92px; left:50%; transform:translateX(-50%); text-align:center; font-size:13px; letter-spacing:2px; text-transform:uppercase; color:#dce7cc; }
+    #wave strong { display:block; font-size:25px; letter-spacing:1px; color:#fff2b4; }
+    #abilities { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); display:flex; gap:10px; pointer-events:auto; }
+    .ability { position:relative; width:82px; height:82px; border:1px solid #9aaf84; border-radius:50%; background:radial-gradient(circle at 50% 38%,#4f7551,#183729 70%,#0b1a12); box-shadow:0 5px 16px #0008,inset 0 0 14px #8baa6944; color:#edf1d7; cursor:pointer; overflow:hidden; }
+    .ability:hover { filter:brightness(1.18); transform:translateY(-2px); }
+    .ability:active { transform:translateY(1px) scale(.97); }
+    .ability .key { position:absolute; right:-1px; top:-1px; width:23px; height:23px; border-radius:50%; background:#d9c56f; color:#1a2518; text-align:center; line-height:23px; font:bold 13px Arial; }
+    .ability .icon { display:block; height:48px; line-height:51px; font-size:34px; }
+    .ability .name { display:block; font-size:10px; text-transform:uppercase; letter-spacing:.8px; }
+    .ability.cool { filter:grayscale(.75) brightness(.65); }
+    .cooldown { position:absolute; left:0; bottom:0; width:100%; height:0%; background:#06100bba; transition:height .1s linear; }
+    #crosshair { position:absolute; width:22px; height:22px; border:1px solid #e4edc9aa; border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 0 8px #bcdaa0; }
+    #message { position:absolute; left:50%; top:36%; transform:translate(-50%,-50%); text-align:center; font-size:clamp(28px,5vw,58px); font-weight:bold; letter-spacing:5px; color:#fff0ae; opacity:0; transition:opacity .35s; }
+    #start, #gameover { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:radial-gradient(circle,#183624cc 0,#07120dcc 55%,#040806f2 100%); pointer-events:auto; text-align:center; }
+    #start h1, #gameover h1 { margin:0 0 8px; color:#e7d69a; font-size:clamp(42px,8vw,78px); letter-spacing:5px; text-shadow:0 5px 18px #000; }
+    #start h2 { margin:0 0 28px; color:#a9c28e; font-size:16px; letter-spacing:5px; text-transform:uppercase; }
+    #start p { max-width:520px; line-height:1.6; color:#d3dcc7; margin:8px 25px 24px; }
+    #start button, #gameover button { border:1px solid #c1b06a; border-radius:4px; background:linear-gradient(180deg,#7e9a61,#405c3d); color:#fff7d5; padding:14px 38px; font:bold 16px Georgia; letter-spacing:2px; box-shadow:0 8px 25px #000a; cursor:pointer; pointer-events:auto; }
+    #gameover { display:none; }
+    #mobile { display:none; position:absolute; left:18px; bottom:20px; width:118px; height:118px; border:1px solid #aebc9155; border-radius:50%; background:#6a806022; pointer-events:auto; touch-action:none; }
+    #stick { position:absolute; width:48px; height:48px; left:35px; top:35px; border-radius:50%; background:#d0d7b755; border:1px solid #dce2bd88; }
+    @media (max-width:700px) {
+      #topbar { left:8px; right:8px; top:8px; }
+      #stats { width:58vw; padding:7px 8px; }
+      .label { width:48px; font-size:9px; }
+      .row { height:20px; gap:5px; }
+      #score { min-width:105px; padding:7px 8px; }
+      #score strong { font-size:18px; }
+      #wave { top:70px; }
+      #abilities { bottom:8px; right:8px; left:auto; transform:none; gap:5px; }
+      .ability { width:58px; height:58px; }
+      .ability .icon { height:34px; line-height:35px; font-size:24px; }
+      .ability .name { font-size:7px; }
+      .ability .key { width:18px; height:18px; line-height:18px; font-size:10px; }
+      #mobile { display:block; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div id="topbar">
+      <div id="stats" class="panel">
+        <div class="row"><span class="label">Druid</span><div class="bar"><div id="healthFill" class="fill" style="width:100%"></div></div></div>
+        <div class="row"><span class="label">Castle</span><div class="bar"><div id="castleFill" class="fill" style="width:100%"></div></div></div>
+        <div class="row"><span class="label">Spirit</span><div class="bar"><div id="manaFill" class="fill" style="width:100%"></div></div></div>
+      </div>
+      <div id="score" class="panel"><span>Vanquished</span><strong id="kills">0</strong></div>
+    </div>
+    <div id="wave"><span id="waveName">The Blackwood Horde</span><strong id="waveCount">Wave 1</strong></div>
+    <div id="crosshair"></div>
+    <div id="message"></div>
+    <div id="abilities">
+      <button class="ability" id="thorn"><span class="cooldown"></span><span class="key">1</span><span class="icon">♠</span><span class="name">Thorn Bolt</span></button>
+      <button class="ability" id="nova"><span class="cooldown"></span><span class="key">2</span><span class="icon">✹</span><span class="name">Wild Nova</span></button>
+      <button class="ability" id="roots"><span class="cooldown"></span><span class="key">3</span><span class="icon">♣</span><span class="name">Entangle</span></button>
+    </div>
+    <div id="mobile"><div id="stick"></div></div>
+  </div>
+  <div id="start">
+    <h1>Verdant Guardian</h1>
+    <h2>The last keep of Elderwild</h2>
+    <p>Ancient oaks guard the castle, but the orcs have broken through the northern wood. Stand upon the ramparts and wield the wild magics.</p>
+    <button id="startBtn">DEFEND THE KEEP</button>
+  </div>
+  <div id="gameover"><h1 id="endTitle">The Castle Falls</h1><p id="endText"></p><button id="restartBtn">RISE AGAIN</button></div>
+<script>
+(() => {
+const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+let W,H,DPR,last=0,running=false,gameOver=false,time=0,kills=0,wave=1,spawnTimer=0,shake=0;
+const player={x:0,y:0,r:14,hp:100,mana:100,angle:0,inv:0};
+const castle={hp:100,x:0,y:0};
+let enemies=[],projectiles=[],effects=[],roots=[];
+const keys={}, mouse={x:0,y:0,down:false};
+const abilities={thorn:{cd:0,max:.32,cost:0},nova:{cd:0,max:4,cost:22},roots:{cd:0,max:7,cost:28}};
+const cross=document.getElementById('crosshair');
+function resize(){DPR=Math.min(devicePixelRatio||1,2); W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0);player.x=W*.5; player.y=H*.58; castle.x=W*.5;castle.y=H*.68;}
+addEventListener('resize',resize);resize();
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['1',' ','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLower) )e.preventGameDefault?.(); if(e.key==='1')useThorn();if(e.key==='2')useNova();if(e.key==='3')useRoots();});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;cross.style.left=e.clientX+'px';cross.style.top=e.clientY+'px';});
+canvas.addEventListener('pointerdown',e=>{mouse.down=true;if(e.pointerType==='touch')mouse.x=e.clientX,mouse.y=e.clientY;});
+addEventListener('pointerup',()=>mouse.down=false);
+function useThorn(){if(!running||abilities.thorn.cd>0)return; abilities.thorn.cd=abilities.thorn.max;let dx=mouse.x-player.x,dy=mouse.y-player.y,l=Math.hypot(dx,dy)||1;projectiles.push({x:player.x,y:player.y,vx:dx/l*520,vy:dy/l*520,r:5,life:1.5,type:'thorn'});}
+function useNova(){if(!running||abilities.nova.cd>0||player.mana<abilities.nova.cost)return;player.mana-=abilities.nova.cost;abilities.nova.cd=abilities.nova.max;effects.push({x:player.x,y:player.y,r:10,max:150,life:.5,type:'nova'});for(const e of enemies){let d=Math.hypot(e.x-player.x,e.y-player.y);if(d<150){e.hp-=28;e.vx=(e.x-player.x)/(d||1)*100;e.vy=(e.y-player.y)/(d||1)*100;}}shake=9;}
+function useRoots(){if(!running||abilities.roots.cd>0||player.mana<abilities.roots.cost)return;player.mana-=abilities.roots.cost;abilities.roots.cd=abilities.roots.max;roots.push({x:mouse.x,y:mouse.y,r:78,life:3});effects.push({x:mouse.x,y:mouse.y,r:78,max:78,life:.7,type:'roots'});}
+for(const [id,fn] of [['thorn',useThorn],['nova',useNova],['roots',useRoots]])document.getElementById(id).addEventListener('pointerdown',e=>{e.preventDefault();fn();});
+// virtual joystick
+const mobile=document.getElementById('mobile'),stick=document.getElementById('stick');let joy={x:0,y:0};
+mobile.addEventListener('pointerdown',e=>{mobile.setPointerCapture(e.pointerId);moveStick(e);});mobile.addEventListener('pointermove',e=>{if(mobile.hasPointerCapture(e.pointerId))moveStick(e);});mobile.addEventListener('pointerup',()=>{joy.x=joy.y=0;stick.style.transform='';});
+function moveStick(e){let r=mobile.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy),m=Math.min(38,l||1);joy.x=dx/(l||1)*(m/38);joy.y=dy/(l||1)*(m/38);stick.style.transform=`translate(${joy.x*35}px,${joy.y*35}px)`;}
+function spawn(){let side=Math.random()<.5?-1:1,edge=H*.16+Math.random()*H*.28;enemies.push({x:side<0?-30:W+30,y:edge,r:13+Math.random()*5,hp:35+wave*7,maxhp:35+wave*7,speed:22+Math.random()*10+wave*2,phase:Math.random()*6.28,slow:0,hit:0});}
+function reset(){enemies=[];projectiles=[];effects=[];roots=[];kills=0;wave=1;spawnTimer=.5;time=0;gameOver=false;player.hp=100;player.mana=100;player.x=W*.5;player.y=H*.58;castle.hp=100;document.getElementById('kills').textContent='0';document.getElementById('gameover').style.display='none';running=true;last=performance.now();}
+document.getElementById('startBtn').addEventListener('click',()=>{document.getElementById('start').style.display='none';reset();});document.getElementById('restartBtn').addEventListener('click',reset);
+function endGame(win){running=false;gameOver=true;document.getElementById('gameover').style.display='flex';document.getElementById('endTitle').textContent=win?'The Horde Is Broken':'The Castle Falls';document.getElementById('endText').textContent=`You vanquished ${kills} orcs. The keep survived ${Math.floor(time)} seconds.`;}
+function update(dt){time+=dt;for(const k in abilities)if(abilities[k].cd>0)abilities[k].cd=Math.max(0,abilities[k].cd-dt);player.mana=Math.min(100,player.mana+dt*5);player.inv=Math.max(0,player.inv-dt);
+let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.y,l=Math.hypot(dx,dy)||1;if(l>1){dx/=l;dy/=l;}player.x=Math.max(28,Math.min(W-28,player.x+dx*210*dt));player.y=Math.max(H*.18,Math.min(H*.82,player.y+dy*210*dt));
+if(mouse.down)useThorn();let mx=mouse.x||W*.5,my=mouse.y||H*.45;player.angle=Math.atan2(my-player.y,mx-player.x);
+spawnTimer-=dt;if(spawnTimer<=0){spawn();let interval=Math.max(.42,1.65-wave*.08);spawnTimer=interval*(.75+Math.random*.5);}if(kills>=wave*12&&wave<5){wave++;spawnTimer=.2;document.getElementById('waveCount').textContent='Wave '+wave;showMessage('WAVE '+wave+' — '+['The Blackwood Horde','Ironfang Raiders','Moss-Beard’s Warband','The Bloodmoon Pack','Ograk’s Legion'][wave-1]);}
+if(wave>=5&&kills>=60)endGame(true);
+for(let i=projectiles.length-1;i>=0;i--){let p=projectiles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0||p.x<0||p.x>W||p.y<0||p.y>H){projectiles.splice(i,1);continue;}for(let j=enemies.length-1;j>=0;j--){let e=enemies[j];if(Math.hypot(p.x-e.x,p.y-e.y)<e.r+6){e.hp-=18;p.life=0;effects.push({x:p.x,y:p.y,r:5,max:18,life:.25,type:'hit'});break;}}}
+for(let i=enemies.length-1;i>=0;i--){let e=enemies[i];e.hit=Math.max(0,e.hit-dt);e.phase+=dt*3;for(const root of roots)if(Math.hypot(e.x-root.x,e.y-root.y)<root.r)e.slow=2.2;e.slow=Math.max(0,e.slow-dt);let tx=castle.x,ty=castle.y,dd=Math.hypot(tx-e.x,ty-e.y),spd=e.speed*(e.slow>0?.25:1);if(dd>38){e.x+=(tx-e.x)/dd*spd*dt;e.y+=(ty-e.y)/dd*spd*dt;}else{castle.hp-=12*dt;if(castle.hp<=0){castle.hp=0;endGame(false);}}if(e.hp<=0){effects.push({x:e.x,y:e.y,r:8,max:40,life:.5,type:'death'});enemies.splice(i,1);kills++;document.getElementById('kills').textContent=kills;}}
+for(let i=roots.length-1;i>=0;i--){roots[i].life-=dt;if(roots[i].life<=0)roots.splice(i,1);}for(let i=effects.length-1;i>=0;i--){effects[i].life-=dt;effects[i].r+=(effects[i].max-effects[i].r)*dt*10;if(effects[i].life<=0)effects.splice(i,1);}shake=Math.max(0,shake-dt*25);
+document.getElementById('healthFill').style.width=player.hp+'%';document.getElementById('castleFill').style.width=castle.hp+'%';document.getElementById('manaFill').style.width=player.mana+'%';for(const [n,a]of Object.entries(abilities)){let el=document.getElementById(n);el.querySelector('.cooldown').style.height=(a.cd/a.max*100)+'%';el.classList.toggle('cool',a.cd>0||player.mana<(n==='thorn'?0:n==='nova'?22:28));}}
+let messageTimer=0;function showMessage(t){let m=document.getElementById('message');m.textContent=t;m.style.opacity=1;clearTimeout(messageTimer);messageTimer=setTimeout(()=>m.style.opacity=0,1700);}
+function line(x1,y1,x2,y2,c,w=1){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+function draw(){ctx.save();if(shake)ctx.translate((Math.random-.5)*shake,(Math.random-.5)*shake);let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#8ba29a');sky.addColorStop(.55,'#c1bd8d');sky.addColorStop(1,'#4e6342');ctx.fillStyle=sky;ctx.fillRect(-20,-20,W+40,H+40);
+// distant mountains
+ctx.fillStyle='#5d6d60';ctx.beginPath();ctx.moveTo(0,H*.42);for(let x=0;x<=W;x+=W/8){ctx.lineTo(x,H*.42-Math.sin(x*.013)*30-Math.random()*10)}ctx.lineTo(W,H*.68);ctx.lineTo(0,H*.68);ctx.fill();
+// forest and ground
+ctx.fillStyle='#263f2b';ctx.beginPath();ctx.moveTo(0,H*.58);ctx.quadraticCurveTo(W*.5,H*.42,W,H*.58);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();ctx.fillStyle='#5f7047';ctx.beginPath();ctx.ellipse(W*.5,H*.74,W*.58,H*.22,0,0,Math.PI*2);ctx.fill();
+// castle
+ctx.fillStyle='#77806c';ctx.fillRect(W*.5-78,H*.64,156,94);ctx.fillStyle='#5f6858';ctx.fillRect(W*.5-92,H*.55,184,42);for(let i=-5;i<=5;i+=2){ctx.fillRect(W*.5+i*17,H*.51,10,42);}ctx.fillStyle='#3c483c';ctx.fillRect(W*.5-54,H*.69,108,89);ctx.fillStyle='#171e18';ctx.beginPath();ctx.arc(W*.5,H*.71,24,Math.PI,0);ctx.fill();ctx.fillRect(W*.5-24,H*.71,48,87);ctx.fillStyle='#c7b978';ctx.fillRect(W*.5-15,H*.65,30,4);ctx.fillStyle='#9d9d74';ctx.beginPath();ctx.moveTo(W*.5-90,H*.55);ctx.lineTo(W*.5-64,H*.38);ctx.lineTo(W*.5-38,H*.55);ctx.moveTo(W*.5+38,H*.55);ctx.lineTo(W*.5+64,H*.38);ctx.lineTo(W*.5+90,H*.55);ctx.fill();
+// banners and torches
+ctx.fillStyle='#6a2b25';ctx.fillRect(W*.5-65,H*.42,6,42);ctx.beginPath();ctx.moveTo(W*.5-59,H*.44);ctx.lineTo(W*.5-35,H*.49);ctx.lineTo(W*.5-59,H*.55);ctx.fill();ctx.fillStyle='#6a2b25';ctx.fillRect(W*.5+59,H*.42,6,42);
+// roots
+for(const r of roots){ctx.strokeStyle='#2f4a2a';ctx.lineWidth=7;ctx.beginPath();ctx.arc(r.x,r.y,r.r*.7,0,Math.PI*2);ctx.stroke();for(let a=0;a<6;a++){let ang=a*Math.PI/3;line(r.x,r.y,r.x+Math.cos(ang)*r.r,r.y+Math.sin(ang)*r.r*.7,'#344d2d',5);}}
+// enemies
+for(const e of enemies){ctx.save();ctx.translate(e.x,e.y);ctx.rotate(Math.atan2(castle.y-e.y,castle.x-e.x)+Math.PI/2);ctx.fillStyle=e.slow>0?'#7b9b66':'#7a7a55';ctx.beginPath();ctx.moveTo(-e.r*.8,0);ctx.lineTo(-e.r*.45,-e.r*1.5);ctx.lineTo(e.r*.45,-e.r*1.5);ctx.lineTo(e.r*.8,0);ctx.lineTo(e.r*.5,e.r*.9);ctx.lineTo(-e.r*.5,e.r*.9);ctx.fill();ctx.fillStyle='#4d3528';ctx.beginPath();ctx.arc(0,-e.r*.9,e.r*.72,0,Math.PI*2);ctx.fill();ctx.fillStyle='#9c7a52';ctx.beginPath();ctx.moveTo(-e.r*.72,-e.r*1.1);ctx.lineTo(-e.r*1.15,-e.r*.55);ctx.lineTo(-e.r*.35,-e.r*.7);ctx.moveTo(e.r*.72,-e.r*1.1);ctx.lineTo(e.r*1.15,-e.r*.55);ctx.lineTo(e.r*.35,-e.r*.7);ctx.fill();ctx.fillStyle='#d9c77a';ctx.fillRect(-e.r*.48,-e.r*.95,e.r*.2,3);ctx.fillRect(e.r*.28,-e.r*.95,e.r*.2,3);ctx.fillStyle='#242a22';ctx.fillRect(-e.r*.15,-e.r*.75,e.r*.3,3);ctx.restore();ctx.fillStyle='#3a2520';ctx.fillRect(e.x-e.r,e.y-e.r*2.2,e.r*2,4);ctx.fillStyle='#b94e37';ctx.fillRect(e.x-e.r,e.y-e.r*2.2,e.r*2*(e.hp/e.maxhp),4);}
+// projectiles
+for(const p of projectiles){ctx.fillStyle='#d5ef9c';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#95b85d';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*.04,p.y-p.vy*.04);ctx.stroke();}
+// effects
+for(const f of effects){let a=Math.max(0,f.life/(f.type==='nova'||f.type==='roots'||f.type==='death'?1:1));ctx.globalAlpha=Math.min(1,a*2);ctx.strokeStyle=f.type==='nova'?'#a9ec9c':f.type==='roots'?'#91b66c':f.type==='death'?'#9b6c54':'#daf2a4';ctx.lineWidth=f.type==='nova'?5:2;ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
+// player druid
+ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.fillStyle='#4d2f20';ctx.fillRect(-4,-12,8,26);ctx.fillStyle='#8f6c39';ctx.fillRect(-10,-15,20,7);ctx.fillStyle='#dce9c4';ctx.beginPath();ctx.arc(0,-18,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#6f934f';ctx.beginPath();ctx.moveTo(-13,-29);ctx.quadraticCurveTo(0,-41,13,-29);ctx.lineTo(9,-17);ctx.lineTo(-9,-17);ctx.fill();ctx.fillStyle='#3c5c38';ctx.beginPath();ctx.ellipse(0,-2,15,20,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#7f6a38';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(6,-5);ctx.lineTo(22,-22);ctx.stroke();ctx.restore();ctx.restore();}
+function loop(now){let dt=Math.min(.033,(now-last)/1000||0);last=now;if(running)update(dt);draw();requestAnimationFrame(loop);}requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
